@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packs one extension for the Store: dist/<id>-<version>.tar.zst holding its
+# Packs one extension for the Catalog: dist/<id>-<version>.tar.zst holding its
 # extension.json, the files its elements name, its README, and the license
 # of anything embedded (any LICENSE* or OFL*.txt under it, kept in licenses/).
 # Prints the file, its size and its sha256, which the registry's

@@ -76,7 +76,7 @@ Copy its directory into `extensions/` in the web app's data directory
 writes `dist/<id>-<version>.tar.zst`: its `extension.json`, the files its
 elements name, its README and the licenses of what it embeds. It prints the
 size and sha256 the registry's `publish-extension` workflow takes, so the
-Store can offer it (registry README, "UI extensions"). Packing the same files
+Catalog can offer it (registry README, "UI extensions"). Packing the same files
 twice gives the same bytes.
 
 ## License
