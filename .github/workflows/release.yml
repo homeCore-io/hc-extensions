@@ -100,8 +100,10 @@ jobs:
             -F "client_payload[values]=${{ steps.pack.outputs.values }}" \
             -F "client_payload[description]=${DESCRIPTION}" \
             -F "client_payload[category]=${CATEGORY}" \
-            -F "client_payload[preview_url]=${{ steps.pack.outputs.preview_url }}" \
-            -F "client_payload[preview_sha256]=${{ steps.pack.outputs.preview_sha }}"
+            -F "client_payload[preview][url]=${{ steps.pack.outputs.preview_url }}" \
+            -F "client_payload[preview][sha256]=${{ steps.pack.outputs.preview_sha }}"
+          # GitHub takes at most 10 top-level fields in a dispatch; the preview's two
+          # go nested, as one.
 
       # Dispatching isn't publishing (see hc-scripts' rust-release.yml): wait
       # until the served index carries this version with this checksum.
