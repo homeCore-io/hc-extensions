@@ -1,0 +1,103 @@
+name: Release an extension
+
+# Push a tag `<id>-v<version>` (hc-thermostat-v0.1.0): this packs that
+# extension with pack.sh, attaches the file to a GitHub Release, asks the
+# registry to index it (publish-extension), and waits until the served index
+# carries it, so a green release means the Catalog can offer it.
+on:
+  push:
+    tags: ['*-v*']
+
+permissions:
+  contents: write
+
+env:
+  REGISTRY_REPO: homeCore-io/registry
+  INDEX_URL: https://homecore-io.github.io/registry/extensions.json
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: sudo apt-get install -y zstd
+
+      - name: Pack it
+        id: pack
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          id="${TAG%-v*}"; version="${TAG##*-v}"
+          [ -f "$id/extension.json" ] || { echo "::error::no extension $id in this repo"; exit 1; }
+          said=$(node -e "console.log(require('./$id/extension.json').version)")
+          [ "$said" = "$version" ] || { echo "::error::tag says $version, $id/extension.json says $said"; exit 1; }
+          ./pack.sh "$id" | tee pack.out
+          file=$(head -1 pack.out)
+          name=$(node -e "console.log(require('./$id/extension.json').name)")
+          values=$(node -e "console.log(require('./$id/extension.json').values ?? 1)")
+          {
+            echo "id=$id"; echo "version=$version"; echo "file=$file"; echo "values=$values"
+            echo "size=$(sed -n 's/^size *//p' pack.out)"
+            echo "sha256=$(sed -n 's/^sha256 *//p' pack.out)"
+            echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(basename "$file")"
+            echo "name<<__HC__"; echo "$name"; echo "__HC__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          FILE: ${{ steps.pack.outputs.file }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "See the extension's README."
+          gh release upload "$TAG" "$FILE" --clobber
+
+      - name: Ask the registry to index it
+        env:
+          # Cross-repo dispatch needs a PAT with actions:write on the registry;
+          # the per-repo GITHUB_TOKEN can't reach another repository.
+          GH_TOKEN: ${{ secrets.REGISTRY_DISPATCH_PAT }}
+          NAME: ${{ steps.pack.outputs.name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::REGISTRY_DISPATCH_PAT is not set, so the registry can't be asked to index this. The release file is attached; run the registry's \"Publish UI extension\" workflow by hand."
+            exit 1
+          fi
+          gh api "repos/${REGISTRY_REPO}/dispatches" \
+            -f event_type=publish-extension \
+            -F "client_payload[id]=${{ steps.pack.outputs.id }}" \
+            -F "client_payload[name]=${NAME}" \
+            -F "client_payload[version]=${{ steps.pack.outputs.version }}" \
+            -F "client_payload[url]=${{ steps.pack.outputs.url }}" \
+            -F "client_payload[sha256]=${{ steps.pack.outputs.sha256 }}" \
+            -F "client_payload[size]=${{ steps.pack.outputs.size }}" \
+            -F "client_payload[values]=${{ steps.pack.outputs.values }}"
+
+      # Dispatching isn't publishing (see hc-scripts' rust-release.yml): wait
+      # until the served index carries this version with this checksum.
+      - name: Check the Catalog can offer it
+        env:
+          ID: ${{ steps.pack.outputs.id }}
+          VERSION: ${{ steps.pack.outputs.version }}
+          SHA: ${{ steps.pack.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 40); do
+            if curl -fsS "${INDEX_URL}?t=$(date +%s)" | node -e "
+              let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
+                const x=(JSON.parse(s).extensions||[]).find(e=>e.id===process.env.ID);
+                const v=x&&x.versions.find(v=>v.version===process.env.VERSION);
+                process.exit(v&&v.sha256===process.env.SHA?0:1)})"; then
+              echo "The served index carries $ID $VERSION."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$ID $VERSION isn't in the served index after 10 minutes. Check the registry's publish-extension run."
+          exit 1
