@@ -11,6 +11,10 @@ extension's `extension.json` to learn which family each element draws.
 | Extension                         | Draws       | Made with |
 | --------------------------------- | ----------- | --------- |
 | [hc-thermostat](hc-thermostat/)   | thermostats | Rive      |
+| [hc-gauge](hc-gauge/)             | readings    | code      |
+
+The full guide is on the docs site:
+[Making a UI extension](https://homecore.io/docs/web-ui/making-extensions).
 
 ## An extension's manifest
 
@@ -38,9 +42,22 @@ extension's `extension.json` to learn which family each element draws.
   it by; a release sends them to the registry.
 - `values` is the version of the values the app gives its drawings. An app
   that only knows an older version skips the extension.
-- Each element names its `kind` (today, `rive`), the look family it `draws`,
-  and its `file`. A Rive element may name an `artboard` and a `stateMachine`;
-  without them the file's defaults are used.
+- Each element names its `kind`, the look family it `draws`, and a `label`:
+  - `rive`: its `file`, with an optional `artboard` and `stateMachine`
+    (the file's defaults otherwise);
+  - `code`: its `module` (a `.js` file) and the custom `element` it defines.
+    See [hc-gauge](hc-gauge/) for what the element is given.
+
+## Code drawings
+
+A code element's module runs in the browser of everyone who sees a look that
+uses it, so only those who may install plugins can install the extension. The
+element is given `host` (who is looking, their units, the app's look, Rive's
+runtime as `host.rive`, and `host.fileUrl(path)`), `thing`, and for
+thermostats `values` (below). It asks for a tap with an `act` event and never
+commands anything. The app serves the extension's files of known types
+(`.js`, `.css`, `.riv`, pictures, fonts, …) by relative path, so a module can
+import its own.
 
 ## Rive drawings
 
@@ -75,8 +92,9 @@ Copy its directory into `extensions/` in the web app's data directory
 ./pack.sh hc-thermostat
 ```
 
-writes `dist/<id>-<version>.tar.zst`: its `extension.json`, the files its
-elements name, its README and the licenses of what it embeds. It prints the
+writes `dist/<id>-<version>.tar.zst`: its directory, less hidden files and
+what its `.packignore` lists (one pattern per line; `hc-thermostat` leaves
+out its Rive project), and the licenses of what it embeds. It prints the
 size and sha256 the registry's `publish-extension` workflow takes, so the
 Catalog can offer it (registry README, "UI extensions"). Packing the same files
 twice gives the same bytes.
