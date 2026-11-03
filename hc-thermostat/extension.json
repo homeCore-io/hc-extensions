@@ -1,0 +1,16 @@
+{
+	"id": "hc-thermostat",
+	"name": "Animated thermostat",
+	"version": "0.1.0",
+	"values": 1,
+	"elements": [
+		{
+			"id": "dial",
+			"kind": "rive",
+			"label": "Animated",
+			"draws": "climate",
+			"file": "thermostat.riv",
+			"stateMachine": "Main"
+		}
+	]
+}
