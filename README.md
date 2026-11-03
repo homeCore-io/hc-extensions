@@ -40,6 +40,10 @@ The full guide is on the docs site:
 - `id` matches the extension's directory.
 - `description` and `category` are what the app's Catalog shows and groups
   it by; a release sends them to the registry.
+- `preview` is a picture or short silent video of how it looks (`.png`,
+  `.jpg`, `.webp`, `.gif`, `.mp4` or `.webm`, square works best), which the
+  Catalog shows before installing. `hc-thermostat/preview.sh` renders one from
+  the `.riv` itself.
 - `values` is the version of the values the app gives its drawings. An app
   that only knows an older version skips the extension.
 - Each element names its `kind`, the look family it `draws`, and a `label`:

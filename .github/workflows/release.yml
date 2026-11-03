@@ -42,6 +42,16 @@ jobs:
           values=$(node -e "console.log(require('./$id/extension.json').values ?? 1)")
           description=$(node -e "console.log(require('./$id/extension.json').description ?? '')")
           category=$(node -e "console.log(require('./$id/extension.json').category ?? '')")
+          # Its preview, if it names one, goes up beside it for the Catalog to show.
+          preview=$(node -e "console.log(require('./$id/extension.json').preview ?? '')")
+          preview_file=""; preview_sha=""; preview_url=""
+          if [ -n "$preview" ]; then
+            [ -f "$id/$preview" ] || { echo "::error::$id/extension.json names preview $preview, which isn't there"; exit 1; }
+            preview_file="dist/$id-$version-preview.${preview##*.}"
+            cp "$id/$preview" "$preview_file"
+            preview_sha=$(sha256sum "$preview_file" | cut -d' ' -f1)
+            preview_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(basename "$preview_file")"
+          fi
           {
             echo "id=$id"; echo "version=$version"; echo "file=$file"; echo "values=$values"
             echo "size=$(sed -n 's/^size *//p' pack.out)"
@@ -50,6 +60,7 @@ jobs:
             echo "name<<__HC__"; echo "$name"; echo "__HC__"
             echo "description<<__HC__"; echo "$description"; echo "__HC__"
             echo "category=$category"
+            echo "preview_file=$preview_file"; echo "preview_sha=$preview_sha"; echo "preview_url=$preview_url"
           } >> "$GITHUB_OUTPUT"
 
       - name: Attach it to the release
@@ -57,10 +68,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           FILE: ${{ steps.pack.outputs.file }}
+          PREVIEW: ${{ steps.pack.outputs.preview_file }}
         run: |
           set -euo pipefail
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "See the extension's README."
           gh release upload "$TAG" "$FILE" --clobber
+          if [ -n "$PREVIEW" ]; then gh release upload "$TAG" "$PREVIEW" --clobber; fi
 
       - name: Ask the registry to index it
         env:
@@ -86,7 +99,9 @@ jobs:
             -F "client_payload[size]=${{ steps.pack.outputs.size }}" \
             -F "client_payload[values]=${{ steps.pack.outputs.values }}" \
             -F "client_payload[description]=${DESCRIPTION}" \
-            -F "client_payload[category]=${CATEGORY}"
+            -F "client_payload[category]=${CATEGORY}" \
+            -F "client_payload[preview_url]=${{ steps.pack.outputs.preview_url }}" \
+            -F "client_payload[preview_sha256]=${{ steps.pack.outputs.preview_sha }}"
 
       # Dispatching isn't publishing (see hc-scripts' rust-release.yml): wait
       # until the served index carries this version with this checksum.

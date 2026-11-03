@@ -3,6 +3,7 @@
 	"name": "Gauges",
 	"version": "0.1.0",
 	"values": 1,
+	"preview": "preview.png",
 	"description": "Readings drawn as a gauge: temperature or humidity on a dial, in your units.",
 	"category": "Readings",
 	"elements": [

@@ -5,6 +5,7 @@
 	"description": "The thermostat card drawn with Rive: heat rises and frost falls while it works, and the dial eases to a new target.",
 	"category": "Thermostats",
 	"values": 1,
+	"preview": "preview.mp4",
 	"elements": [
 		{
 			"id": "dial",
