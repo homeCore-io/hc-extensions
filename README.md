@@ -44,6 +44,8 @@ The full guide is on the docs site:
   `.jpg`, `.webp`, `.gif`, `.mp4` or `.webm`, square works best), which the
   Catalog shows before installing. `hc-thermostat/preview.sh` renders one from
   the `.riv` itself.
+- `min_app` is the oldest app that can use it (code needs `0.1.47`); an
+  older app's Catalog says so instead of offering it.
 - `values` is the version of the values the app gives its drawings. An app
   that only knows an older version skips the extension.
 - Each element names its `kind`, the look family it `draws`, and a `label`:

@@ -42,6 +42,7 @@ jobs:
           values=$(node -e "console.log(require('./$id/extension.json').values ?? 1)")
           description=$(node -e "console.log(require('./$id/extension.json').description ?? '')")
           category=$(node -e "console.log(require('./$id/extension.json').category ?? '')")
+          min_app=$(node -e "console.log(require('./$id/extension.json').min_app ?? '')")
           # Its preview, if it names one, goes up beside it for the Catalog to show.
           preview=$(node -e "console.log(require('./$id/extension.json').preview ?? '')")
           preview_file=""; preview_sha=""; preview_url=""
@@ -59,7 +60,7 @@ jobs:
             echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(basename "$file")"
             echo "name<<__HC__"; echo "$name"; echo "__HC__"
             echo "description<<__HC__"; echo "$description"; echo "__HC__"
-            echo "category=$category"
+            echo "category=$category"; echo "min_app=$min_app"
             echo "preview_file=$preview_file"; echo "preview_sha=$preview_sha"; echo "preview_url=$preview_url"
           } >> "$GITHUB_OUTPUT"
 
@@ -83,6 +84,7 @@ jobs:
           NAME: ${{ steps.pack.outputs.name }}
           DESCRIPTION: ${{ steps.pack.outputs.description }}
           CATEGORY: ${{ steps.pack.outputs.category }}
+          MIN_APP: ${{ steps.pack.outputs.min_app }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -98,12 +100,13 @@ jobs:
             -F "client_payload[sha256]=${{ steps.pack.outputs.sha256 }}" \
             -F "client_payload[size]=${{ steps.pack.outputs.size }}" \
             -F "client_payload[values]=${{ steps.pack.outputs.values }}" \
-            -F "client_payload[description]=${DESCRIPTION}" \
-            -F "client_payload[category]=${CATEGORY}" \
+            -F "client_payload[about][description]=${DESCRIPTION}" \
+            -F "client_payload[about][category]=${CATEGORY}" \
+            -F "client_payload[about][min_app]=${MIN_APP}" \
             -F "client_payload[preview][url]=${{ steps.pack.outputs.preview_url }}" \
             -F "client_payload[preview][sha256]=${{ steps.pack.outputs.preview_sha }}"
-          # GitHub takes at most 10 top-level fields in a dispatch; the preview's two
-          # go nested, as one.
+          # GitHub takes at most 10 top-level fields in a dispatch, so the
+          # preview's two go nested, and so does what the Catalog says about it.
 
       # Dispatching isn't publishing (see hc-scripts' rust-release.yml): wait
       # until the served index carries this version with this checksum.
