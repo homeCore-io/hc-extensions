@@ -47,6 +47,10 @@ The full guide is on the docs site:
     (the file's defaults otherwise);
   - `code`: its `module` (a `.js` file) and the custom `element` it defines.
     See [hc-gauge](hc-gauge/) for what the element is given.
+- An element may offer `options`, on-or-off choices shown under it in the look
+  editor: `{ "id": "pulse", "label": "Pulse while it works", "type": "boolean",
+  "default": true }`. A Rive file gets each as a view model boolean of the same
+  name; code gets them as `options`.
 
 ## Code drawings
 

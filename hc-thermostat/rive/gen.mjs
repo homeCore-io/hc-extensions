@@ -22,7 +22,8 @@ const P = {
 	target: id(),
 	low: id(),
 	high: id(),
-	moving: id()
+	moving: id(),
+	pulse: id()
 };
 const INST = id();
 const ART = id();
@@ -53,9 +54,11 @@ const ember = Array.from({ length: EMBERS }, id);
 const flake = Array.from({ length: FLAKES }, id);
 
 const anim = {};
-for (const n of ['off', 'idle', 'heat', 'cool', 'rest', 'heatLoop', 'coolLoop']) anim[n] = id();
+for (const n of ['off', 'idle', 'heat', 'cool', 'rest', 'heatLoop', 'coolLoop', 'calm', 'breathe'])
+	anim[n] = id();
 const st = {};
-for (const n of ['off', 'idle', 'heat', 'cool', 'rest', 'heatLoop', 'coolLoop']) st[n] = id();
+for (const n of ['off', 'idle', 'heat', 'cool', 'rest', 'heatLoop', 'coolLoop', 'calm', 'breathe'])
+	st[n] = id();
 
 // --- helpers ---
 const bool = (p) =>
@@ -110,28 +113,31 @@ const moodStates = moods
 	)
 	.join('');
 
-// --- the loops: embers rise while heating, flakes fall while cooling ---
+// --- the loops: heat shimmers up while heating, flakes fall while cooling ---
 const T = 144; // 2.4 s at 60 fps
-// A track that runs a 0..1 cycle starting at `phase`, as keyframes over 0..T.
-// It wraps once: the value jumps back to the cycle's start where it passes T.
+// A track that runs a 0..1 cycle starting at `phase`, sampled over 0..T. Where
+// the cycle passes 1 it jumps back to 0, between two keys a frame apart; one
+// that starts at 0 runs the whole cycle and jumps as the loop restarts.
 const cycle = (phase, at) => {
 	const cut = Math.round((1 - phase) * T);
-	const out = [[0, at(phase)]];
-	if (cut > 0 && cut < T) {
-		out.push([cut - 1, at(1 - 1 / T)], [cut, at(0)]);
-	}
-	out.push([T, at(phase)]);
-	// Points on the way, so the fade's peak is not skipped.
-	const mid = Math.round(((1 - phase + 0.4) % 1) * T);
-	if (mid > 0 && mid < T && !out.some(([f]) => Math.abs(f - mid) < 2))
-		out.push([mid, at(0.4)]);
-	return out.sort((a, b) => a[0] - b[0]);
+	const wraps = cut > 0 && cut < T;
+	const frames = new Set();
+	for (let f = 0; f <= T; f += 6) frames.add(f);
+	frames.add(T);
+	if (wraps) frames.add(cut - 1).add(cut);
+	return [...frames]
+		.sort((x, y) => x - y)
+		.map((f) => {
+			const u = phase + f / T;
+			return [f, at(!wraps || f < cut ? Math.min(u, 1) : u - 1)];
+		});
 };
 const fade = (u) => (u < 0.4 ? (u / 0.4) * 0.9 : 0.9 * (1 - (u - 0.4) / 0.6));
 const loopKeys = (ids, rise) =>
 	ids.flatMap((oid, i) => {
 		const phase = i / ids.length;
-		const y = (u) => (rise ? 176 - 76 * u : 56 + 64 * u).toFixed(2);
+		// Heat rises from the gap at the foot of the ring; frost falls from the top.
+		const y = (u) => (rise ? 236 - 50 * u : 56 + 64 * u).toFixed(2);
 		const rot = (u) => (u * Math.PI * 0.5).toFixed(4);
 		const k = [key(oid, 'y', cycle(phase, y)), key(oid, 'opacity', cycle(phase, (u) => fade(u).toFixed(3)))];
 		if (!rise) k.push(key(oid, 'rotation', cycle(phase, rot)));
@@ -158,14 +164,27 @@ const loop = (name, aid, rising) =>
 	`<LinearAnimation loopValue="loop" duration="${T}" name="${name}" id="${aid}">${[
 		key(objs.embers, 'opacity', [[0, rising ? 1 : 0]]),
 		key(objs.flakes, 'opacity', [[0, rising ? 0 : 1]]),
-		scaled(breathe),
 		...loopKeys(rising ? ember : flake, rising)
 	].join('')}</LinearAnimation>`;
 const rest = pose('Rest', anim.rest, [
 	key(objs.embers, 'opacity', [[0, 0]]),
-	key(objs.flakes, 'opacity', [[0, 0]]),
-	`<KeyedObject objectId="${objs.dial}"><KeyedProperty property="scaleX"><KeyFrameDouble frame="0" value="1"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble frame="0" value="1"/></KeyedProperty></KeyedObject>`
+	key(objs.flakes, 'opacity', [[0, 0]])
 ]);
+// The dial breathes while it works, if `pulse` (an option the look offers).
+const calm = pose('Calm', anim.calm, [scaled([[0, 1]])]);
+const breatheLoop = `<LinearAnimation loopValue="loop" duration="${T}" name="Breathe" id="${anim.breathe}">${scaled(breathe)}</LinearAnimation>`;
+const working = (p) => [when('moving', true), when('pulse', true), when('on', true), when(p, true)];
+const pulseStates = `
+<AnimationState x="160" y="400" animationId="${anim.calm}" id="${st.calm}">
+	${go(st.breathe, 400, working('heating'))}
+	${go(st.breathe, 400, working('cooling'))}
+</AnimationState>
+<AnimationState x="360" y="400" animationId="${anim.breathe}" id="${st.breathe}">
+	${go(st.calm, 500, [when('moving', false)])}
+	${go(st.calm, 500, [when('pulse', false)])}
+	${go(st.calm, 500, [when('on', false)])}
+	${go(st.calm, 500, [when('heating', false), when('cooling', false)])}
+</AnimationState>`;
 const loopStates = `
 <AnimationState x="160" y="200" animationId="${anim.rest}" id="${st.rest}">
 	${go(st.heatLoop, 400, [when('moving', true), when('on', true), when('heating', true)])}
@@ -184,10 +203,18 @@ const loopStates = `
 </AnimationState>`;
 
 // --- the drawing. The first declared paints on top. ---
+// A wisp of heat: a short soft wave, 20 tall, bending one way or the other.
+const wave = (dir) =>
+	[0, 1, 2, 3, 4]
+		.map(
+			(k) =>
+				`<CubicMirroredVertex x="${(k % 2 ? dir * 2.4 * (k === 1 ? 1 : -1) : 0).toFixed(1)}" y="${(-5 * k).toFixed(1)}" rotation="${(-Math.PI / 2).toFixed(4)}" distance="3.4"/>`
+		)
+		.join('');
 const emberShapes = ember
 	.map(
 		(oid, i) =>
-			`<Shape x="${(68 + i * 21).toFixed(0)}" y="176" opacity="0" name="Ember ${i + 1}" id="${oid}"><Ellipse width="${i % 2 ? 12 : 15}" height="${i % 2 ? 12 : 15}"/>${radial(8, [["FFFFC08A", 0], ["CCFF8A4C", 0.45], ["00FF8A4C", 1]])}</Shape>`
+			`<Shape x="${(94 + i * 10.5).toFixed(1)}" y="236" opacity="0" name="Shimmer ${i + 1}" id="${oid}"><PointsPath isClosed="false">${wave(i % 2 ? 1 : -1)}</PointsPath><Stroke thickness="2.2" cap="round"><SolidColor colorValue="${i % 2 ? 'FFFFB27A' : 'FFFF8A4C'}"/></Stroke></Shape>`
 	)
 	.join('');
 const flakeShapes = flake
@@ -277,10 +304,18 @@ const artboard = `
 			<EntryState x="0" y="200">${go(st.rest, 0, [])}</EntryState>
 			${loopStates}
 		</StateMachineLayer>
+		<StateMachineLayer name="Pulse">
+			<AnyState x="160" y="560"/>
+			<ExitState x="360" y="560"/>
+			<EntryState x="0" y="400">${go(st.calm, 0, [])}</EntryState>
+			${pulseStates}
+		</StateMachineLayer>
 	</StateMachine>
 
 	${moods.map((m) => pose(m[0].toUpperCase() + m.slice(1), anim[m], moodPose(m))).join('')}
 	${rest}
+	${calm}
+	${breatheLoop}
 	${loop('Heat loop', anim.heatLoop, true)}
 	${loop('Cool loop', anim.coolLoop, false)}
 </Artboard>`;
@@ -335,6 +370,7 @@ const vm = `
 	<ViewModelPropertyNumber name="low" id="${P.low}"/>
 	<ViewModelPropertyNumber name="high" id="${P.high}"/>
 	<ViewModelPropertyBoolean name="moving" id="${P.moving}"/>
+	<ViewModelPropertyBoolean name="pulse" id="${P.pulse}"/>
 	<ViewModelInstance exports="true" name="Default" id="${INST}">
 		<ViewModelInstanceBoolean propertyValue="true" viewModelPropertyId="${P.heating}"/>
 		<ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="${P.cooling}"/>
@@ -344,6 +380,7 @@ const vm = `
 		<ViewModelInstanceNumber propertyValue="50" viewModelPropertyId="${P.low}"/>
 		<ViewModelInstanceNumber propertyValue="90" viewModelPropertyId="${P.high}"/>
 		<ViewModelInstanceBoolean propertyValue="true" viewModelPropertyId="${P.moving}"/>
+		<ViewModelInstanceBoolean propertyValue="true" viewModelPropertyId="${P.pulse}"/>
 	</ViewModelInstance>
 </ViewModel>`;
 

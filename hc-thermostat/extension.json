@@ -1,7 +1,7 @@
 {
 	"id": "hc-thermostat",
 	"name": "Animated thermostat",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "The thermostat card drawn with Rive: heat rises and frost falls while it works, and the dial eases to a new target.",
 	"category": "Thermostats",
 	"values": 1,
@@ -12,7 +12,10 @@
 			"label": "Animated",
 			"draws": "climate",
 			"file": "thermostat.riv",
-			"stateMachine": "Main"
+			"stateMachine": "Main",
+			"options": [
+				{ "id": "pulse", "label": "Pulse while it works", "type": "boolean", "default": true }
+			]
 		}
 	]
 }

@@ -8,8 +8,9 @@ are.
   A new target eases into place.
 - **Moods:** heating is orange with a warm glow, cooling blue with a cool one,
   idle gray, off dimmed. Each change blends over 0.6 s.
-- **Loops,** while `moving`: embers rise while heating, frost falls while
-  cooling, and the dial breathes.
+- **Loops,** while `moving`: heat shimmers up from the foot of the ring while
+  heating, frost falls while cooling, and the dial breathes. The breathing is
+  an option in the look editor, "Pulse while it works" (`pulse`, on by default).
 - **Readouts:** the temperature, with half degrees where there are any, and
   "Set to 70°" (or "Off").
 
