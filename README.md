@@ -67,6 +67,18 @@ alone, as `hc-thermostat` is, needs no signing.
 Copy its directory into `extensions/` in the web app's data directory
 (`HC_DATA_DIR`), then choose its element in a look's Drawings.
 
+## Releasing one
+
+```sh
+./pack.sh hc-thermostat
+```
+
+writes `dist/<id>-<version>.tar.zst`: its `extension.json`, the files its
+elements name, its README and the licenses of what it embeds. It prints the
+size and sha256 the registry's `publish-extension` workflow takes, so the
+Store can offer it (registry README, "UI extensions"). Packing the same files
+twice gives the same bytes.
+
 ## License
 
 MIT or Apache-2.0, at your option. Fonts carry their own licenses, next to
