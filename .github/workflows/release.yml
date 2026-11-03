@@ -13,7 +13,8 @@ permissions:
 
 env:
   REGISTRY_REPO: homeCore-io/registry
-  INDEX_URL: https://homecore-io.github.io/registry/extensions.json
+  # Where homeCore serves the registry (core's [registry].url is beside it).
+  INDEX_URL: https://homecore.io/registry/extensions.json
 
 jobs:
   release:
@@ -39,12 +40,16 @@ jobs:
           file=$(head -1 pack.out)
           name=$(node -e "console.log(require('./$id/extension.json').name)")
           values=$(node -e "console.log(require('./$id/extension.json').values ?? 1)")
+          description=$(node -e "console.log(require('./$id/extension.json').description ?? '')")
+          category=$(node -e "console.log(require('./$id/extension.json').category ?? '')")
           {
             echo "id=$id"; echo "version=$version"; echo "file=$file"; echo "values=$values"
             echo "size=$(sed -n 's/^size *//p' pack.out)"
             echo "sha256=$(sed -n 's/^sha256 *//p' pack.out)"
             echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(basename "$file")"
             echo "name<<__HC__"; echo "$name"; echo "__HC__"
+            echo "description<<__HC__"; echo "$description"; echo "__HC__"
+            echo "category=$category"
           } >> "$GITHUB_OUTPUT"
 
       - name: Attach it to the release
@@ -63,6 +68,8 @@ jobs:
           # the per-repo GITHUB_TOKEN can't reach another repository.
           GH_TOKEN: ${{ secrets.REGISTRY_DISPATCH_PAT }}
           NAME: ${{ steps.pack.outputs.name }}
+          DESCRIPTION: ${{ steps.pack.outputs.description }}
+          CATEGORY: ${{ steps.pack.outputs.category }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -77,7 +84,9 @@ jobs:
             -F "client_payload[url]=${{ steps.pack.outputs.url }}" \
             -F "client_payload[sha256]=${{ steps.pack.outputs.sha256 }}" \
             -F "client_payload[size]=${{ steps.pack.outputs.size }}" \
-            -F "client_payload[values]=${{ steps.pack.outputs.values }}"
+            -F "client_payload[values]=${{ steps.pack.outputs.values }}" \
+            -F "client_payload[description]=${DESCRIPTION}" \
+            -F "client_payload[category]=${CATEGORY}"
 
       # Dispatching isn't publishing (see hc-scripts' rust-release.yml): wait
       # until the served index carries this version with this checksum.
@@ -89,7 +98,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 40); do
-            if curl -fsS "${INDEX_URL}?t=$(date +%s)" | node -e "
+            if curl -fsSL "${INDEX_URL}?t=$(date +%s)" | node -e "
               let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
                 const x=(JSON.parse(s).extensions||[]).find(e=>e.id===process.env.ID);
                 const v=x&&x.versions.find(v=>v.version===process.env.VERSION);

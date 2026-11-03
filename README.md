@@ -34,6 +34,8 @@ extension's `extension.json` to learn which family each element draws.
 ```
 
 - `id` matches the extension's directory.
+- `description` and `category` are what the app's Catalog shows and groups
+  it by; a release sends them to the registry.
 - `values` is the version of the values the app gives its drawings. An app
   that only knows an older version skips the extension.
 - Each element names its `kind` (today, `rive`), the look family it `draws`,
