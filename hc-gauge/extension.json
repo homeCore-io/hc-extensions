@@ -1,0 +1,18 @@
+{
+	"id": "hc-gauge",
+	"name": "Gauges",
+	"version": "0.1.0",
+	"values": 1,
+	"description": "Readings drawn as a gauge: temperature or humidity on a dial, in your units.",
+	"category": "Readings",
+	"elements": [
+		{
+			"id": "dial",
+			"kind": "code",
+			"label": "Gauge",
+			"draws": "readings",
+			"module": "gauge.js",
+			"element": "hc-gauge-dial"
+		}
+	]
+}

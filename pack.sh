@@ -1,7 +1,7 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Packs one extension for the Catalog: dist/<id>-<version>.tar.zst holding its
-# extension.json, the files its elements name, its README, and the license
-# of anything embedded (any LICENSE* or OFL*.txt under it, kept in licenses/).
+# directory (less hidden names and what its .packignore lists), with the
+# license of anything embedded (any LICENSE* or OFL*.txt under it) in licenses/.
 # Prints the file, its size and its sha256, which the registry's
 # publish-extension workflow takes. Needs node and zstd.
 #
@@ -18,13 +18,17 @@ version=$(read_json 'm.version')
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp "$dir/extension.json" "$stage/"
-for f in $(read_json 'm.elements.map(e=>e.file).join("\n")'); do
-	[ -f "$dir/$f" ] || { echo "$dir/$f is named in extension.json but missing (build it first)" >&2; exit 1; }
-	mkdir -p "$stage/$(dirname "$f")"
-	cp "$dir/$f" "$stage/$f"
+# Everything in its directory, except hidden names and what .packignore lists
+# (one tar pattern per line: an extension's sources, say), since a code
+# element's module may import its own styles, pictures or .riv files.
+ignore=/dev/null
+[ -f "$dir/.packignore" ] && ignore="$dir/.packignore"
+( cd "$dir" && find . -mindepth 1 -name '.*' -prune -o -type f -print | sed 's|^\./||' ) |
+	grep -v -x -f <(sed -e '/^#/d' -e '/^$/d' -e 's|/$||' "$ignore" | sed 's|.*|&(/.*)?|') -E |
+	tar -C "$dir" -cf - -T - | tar -C "$stage" -xf -
+for f in $(read_json 'm.elements.map(e=>e.file||e.module).join("\n")'); do
+	[ -f "$stage/$f" ] || { echo "$dir/$f is named in extension.json but missing (build it first, or check .packignore)" >&2; exit 1; }
 done
-[ -f "$dir/README.md" ] && cp "$dir/README.md" "$stage/"
 find "$dir" \( -name 'LICENSE*' -o -name 'OFL*.txt' \) -type f | while read -r l; do
 	mkdir -p "$stage/licenses"
 	cp "$l" "$stage/licenses/"
