@@ -1,22 +1,30 @@
 # hc-extensions
 
-UI extensions for homeCore's web app, the ones the homeCore project makes.
-Each directory is one extension.
+Drawings and cards for homeCore's web app, made by the homeCore project. Each
+directory is one extension.
 
-A UI extension is a bundle of elements (drawings, cards, buttons and the
-like) that the app's looks can choose. It has no device logic and never
-commands anything: a tap goes to the card holding it. The app reads the
-extension's `extension.json` to learn which family each element draws.
+<img src="hc-gauge/preview.png" alt="The gauge extension drawing a reading" width="220">
+
+An extension changes how something looks, never what it does. It is a bundle of
+elements (drawings, cards, buttons and the like) that the app's looks can
+choose. It has no device logic and never commands anything: a tap goes to the
+card holding it.
+
+Install one in the app under Settings › Extensions. The animated thermostat
+in motion: [hc-thermostat/preview.mp4](hc-thermostat/preview.mp4).
 
 | Extension                         | Draws       | Made with |
 | --------------------------------- | ----------- | --------- |
 | [hc-thermostat](hc-thermostat/)   | thermostats | Rive      |
 | [hc-gauge](hc-gauge/)             | readings    | code      |
 
-The full guide is on the docs site:
+Using them is in the docs under
+[Extensions](https://homecore.io/docs/web-ui/extensions), and making one under
 [Making a UI extension](https://homecore.io/docs/web-ui/making-extensions).
 
 ## An extension's manifest
+
+The app reads `extension.json` to learn what each element draws.
 
 ```json
 {
